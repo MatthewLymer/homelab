@@ -5,6 +5,10 @@ error_page 401 = @oauth2_login;
 auth_request_set $auth_user $upstream_http_x_auth_request_email;
 proxy_set_header X-User $auth_user;
 
+proxy_buffer_size       16k;
+proxy_buffers        4  16k;
+proxy_busy_buffers_size 32k;
+
 set $oauth2 "http://oauth2-proxy-requesters:4180";
 
 location = /oauth2/auth {

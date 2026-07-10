@@ -47,12 +47,14 @@ Each workload under `infrastructure/` has its own Terraform state (separate `bac
 | autoheal | Restarts unhealthy containers | — | — |
 | actual | Budget manager | 5006 | `budget.*` |
 | jellyfin | Media server | 8096 | `media.*` |
-| transmission | Torrent client + OpenVPN | 9091 | — |
+| transmission | Torrent client + OpenVPN | 9091 | `transmission.*` |
 | sonarr | Primary media manager (search, grab, monitor) | 8989 | `sonarr.*` |
 | radarr | Movie manager (search, grab, monitor) | 7878 | `radarr.*` |
-| prowlarr | Indexer manager | 9696 | — |
-| oauth2-proxy | Google auth handler for nginx | 4180 | `auth.*` |
+| prowlarr | Indexer manager | 9696 | `prowlarr.*` |
+| oauth2-proxy-administrators | Google auth handler for admin-only services | 4180 | `auth-administrators.*` |
+| oauth2-proxy-requesters | Google auth handler for requester-accessible services | 4180 | `auth-requesters.*` |
 | seerr | Media request manager | 5055 | `requests.*` |
+| romm | ROM/game library manager | 8080 | `gaming.*` |
 
 ### Nginx Routing Pattern
 Nginx uses dynamic `$target` variables resolved via Docker's internal DNS (`resolver 127.0.0.11`) so services can be unavailable without crashing nginx:

@@ -124,6 +124,9 @@ OAUTH2_PROXY_REQUESTERS_DIR=$WORKSPACE_ROOT/oauth2-proxy-requesters
 sshq -C "mkdir -p $OAUTH2_PROXY_REQUESTERS_DIR"
 gcloud secrets versions access latest --project=$GOOGLE_PROJECT --secret=oauth2-proxy-requesters-allowed-emails | sshq -C "cat - > $OAUTH2_PROXY_REQUESTERS_DIR/allowed-emails.txt && chmod 600 $OAUTH2_PROXY_REQUESTERS_DIR/allowed-emails.txt"
 
+echo "Pulling images."
+dc pull nginx
+
 echo "Starting workloads."
 
 dc up --detach --remove-orphans

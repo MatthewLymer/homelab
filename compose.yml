@@ -74,7 +74,7 @@ services:
   actual:
     labels:
       - "autoheal=true"
-    image: actualbudget/actual-server:sha-3cab9a3-alpine # May 11, 2025 at 8:57 pm
+    image: actualbudget/actual-server:26.12.0-alpine
     volumes:
       - ./.data/actual:/data
     healthcheck:
@@ -86,7 +86,7 @@ services:
   jellyfin:
     labels:
       - "autoheal=true"
-    image: jellyfin/jellyfin:10.11.9
+    image: jellyfin/jellyfin:12.4
     volumes:
       - ./.data/jellyfin/config:/config
       - ./.data/jellyfin/cache:/cache
@@ -117,7 +117,7 @@ services:
         max-file: "3"
 
   oauth2-proxy-administrators:
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.6.0
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
     user: root
     command:
       - --provider=google
@@ -139,7 +139,7 @@ services:
       - ./workloads/oauth2-proxy-administrators/allowed-emails.txt:/etc/oauth2-proxy/allowed-emails.txt:ro
 
   oauth2-proxy-requesters:
-    image: quay.io/oauth2-proxy/oauth2-proxy:v7.6.0
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.15.6
     user: root
     command:
       - --provider=google
@@ -163,7 +163,7 @@ services:
   sonarr:
     labels:
       - "autoheal=true"
-    image: linuxserver/sonarr:4.0.17
+    image: linuxserver/sonarr:4.0.20
     ports:
       - 8989:8989
     environment:
@@ -181,7 +181,7 @@ services:
   radarr:
     labels:
       - "autoheal=true"
-    image: linuxserver/radarr:6.1.1
+    image: linuxserver/radarr:7.0.3
     ports:
       - 7878:7878
     environment:
@@ -199,7 +199,7 @@ services:
   prowlarr:
     labels:
       - "autoheal=true"
-    image: linuxserver/prowlarr:2.3.0
+    image: linuxserver/prowlarr:3.1.0
     ports:
       - 9696:9696
     environment:
@@ -217,7 +217,7 @@ services:
   seerr:
     labels:
       - "autoheal=true"
-    image: seerr/seerr:v3.1.0
+    image: seerr/seerr:v3.5.2
     user: root
     volumes:
       - ./.data/seerr/config:/app/config
@@ -234,6 +234,7 @@ services:
       MARIADB_DATABASE: romm
       MARIADB_USER: romm-user
       MARIADB_PASSWORD: ${ROMM_DB_PASSWORD:-}
+      MARIADB_AUTO_UPGRADE: "1"
     volumes:
       - ./.data/romm/db:/var/lib/mysql
     healthcheck:
@@ -271,7 +272,7 @@ services:
   unpackerr:
     labels:
       - "autoheal=true"
-    image: golift/unpackerr:0.15.2
+    image: golift/unpackerr:1.1.1
     environment:
       - UN_SONARR_0_URL=http://sonarr:8989
       - UN_SONARR_0_API_KEY=${SONARR_API_KEY:-}
@@ -285,7 +286,7 @@ services:
       - ./.data/unpackerr/config:/config
       - ./.data/transmission:/data:rw
     healthcheck:
-      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:5656/metrics || exit 1"]
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://127.0.0.1:5656/api/openapi.json || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3

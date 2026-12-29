@@ -17,6 +17,10 @@ ROMM_DB_PASSWORD=
 ROMM_AUTH_SECRET_KEY=
 
 dc() {
+    # Limit concurrency and reuse the temporary multiplexed SSH socket so
+    # Docker Compose doesn't hit TrueNAS sshd's MaxStartups limit.
+    PATH="$SSH_TMPDIR:$PATH" \
+    COMPOSE_PARALLEL_LIMIT=1 \
     DOCKER_HOST="ssh://${SSH_CREDS}" \
     WORKSPACE_ROOT=$WORKSPACE_ROOT \
     TRANSMISSION_OPENVPN_USERNAME=$TRANSMISSION_OPENVPN_USERNAME \
@@ -35,8 +39,33 @@ dc() {
 }
 
 sshq() {
-    ssh $SSH_CREDS "$@"
+    "$REAL_SSH" -S "$SSH_CONTROL_PATH" -o ControlMaster=auto "$SSH_CREDS" "$@"
 }
+
+# Reuse a single temporary SSH master connection for both sshq and docker compose
+# so we don't need to modify ~/.ssh/config.
+SSH_TMPDIR=$(mktemp -d)
+SSH_CONTROL_PATH="$SSH_TMPDIR/cm"
+REAL_SSH=$(command -v ssh)
+
+cleanup_ssh() {
+    "$REAL_SSH" -S "$SSH_CONTROL_PATH" -O exit "$SSH_CREDS" >/dev/null 2>&1 || true
+    rm -rf "$SSH_TMPDIR"
+}
+trap cleanup_ssh EXIT
+
+cat > "$SSH_TMPDIR/ssh" <<EOF
+#!/bin/sh
+exec "$REAL_SSH" -S "$SSH_CONTROL_PATH" -o ControlMaster=auto "\$@"
+EOF
+chmod +x "$SSH_TMPDIR/ssh"
+
+echo "Opening multiplexed SSH connection."
+"$REAL_SSH" -M -N -f \
+    -o ControlMaster=yes \
+    -o ControlPath="$SSH_CONTROL_PATH" \
+    -o ControlPersist=yes \
+    "$SSH_CREDS"
 
 # this is a TrueNAS specific instruction as by default only
 # the "root" user has access to the docker socket, however,

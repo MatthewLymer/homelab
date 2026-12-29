@@ -114,20 +114,36 @@ else
     green "  SSH OK"
 fi
 
-# ── Terraform-managed secrets (check only) ────────────────────────────────────
+# ── Service account keys (certbot & homelink) ─────────────────────────────────
 
-bold "==> Checking Terraform-managed secrets"
-echo "  These are created and populated by Terraform. Run 'terraform apply' in"
-echo "  infrastructure/wl-certbot and infrastructure/wl-homelink if they are missing."
+bold "==> Service account keys (certbot & homelink)"
+echo "  The service accounts and secret resources are created by Terraform"
+echo "  (infrastructure/wl-certbot and infrastructure/wl-homelink)."
+echo "  Key material is generated here and piped straight into Secret Manager"
+echo "  so it is never written to disk or Terraform state."
 echo
 
-for secret_id in onprem-certbot_sa_key onprem-homelink_sa_key; do
-    if ! secret_exists "$secret_id" || ! secret_has_version "$secret_id"; then
-        yellow "  MISSING: $secret_id"
-        yellow "    Run: cd infrastructure/wl-certbot && terraform init && terraform apply"
-        yellow "         cd infrastructure/wl-homelink && terraform init && terraform apply"
+for sa_name in onprem-certbot onprem-homelink; do
+    secret_id="${sa_name}_sa_key"
+    if ! secret_exists "$secret_id"; then
+        yellow "  Secret resource missing: $secret_id"
+        yellow "  Run: cd infrastructure/wl-${sa_name#onprem-} && terraform init && terraform apply"
+        yellow "  Then re-run this script to generate and store the key."
+        continue
+    fi
+
+    if secret_has_version "$secret_id"; then
+        green "  OK: $secret_id (already has a value)"
     else
-        green "  OK: $secret_id"
+        echo "  Generating service account key for $sa_name..."
+        gcloud iam service-accounts keys create /dev/stdout \
+            --iam-account="${sa_name}@${GOOGLE_PROJECT}.iam.gserviceaccount.com" \
+            --project="$GOOGLE_PROJECT" \
+        | gcloud secrets versions add "$secret_id" \
+            --project="$GOOGLE_PROJECT" \
+            --data-file=- \
+            --quiet
+        green "  Generated and stored: $secret_id"
     fi
 done
 

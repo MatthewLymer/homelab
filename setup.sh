@@ -119,7 +119,7 @@ fi
 bold "==> Service account keys (certbot & homelink)"
 echo "  The service accounts and secret resources are created by Terraform"
 echo "  (infrastructure/wl-certbot and infrastructure/wl-homelink)."
-echo "  Key material is generated here and piped straight into Secret Manager"
+echo "  Key material is generated here and stored directly in Secret Manager"
 echo "  so it is never written to disk or Terraform state."
 echo
 
@@ -136,13 +136,11 @@ for sa_name in onprem-certbot onprem-homelink; do
         green "  OK: $secret_id (already has a value)"
     else
         echo "  Generating service account key for $sa_name..."
-        gcloud iam service-accounts keys create /dev/stdout \
+        key_json=$(gcloud iam service-accounts keys create /dev/stdout \
             --iam-account="${sa_name}@${GOOGLE_PROJECT}.iam.gserviceaccount.com" \
-            --project="$GOOGLE_PROJECT" \
-        | gcloud secrets versions add "$secret_id" \
-            --project="$GOOGLE_PROJECT" \
-            --data-file=- \
-            --quiet
+            --project="$GOOGLE_PROJECT")
+        add_secret_version "$secret_id" "$key_json"
+        unset key_json
         green "  Generated and stored: $secret_id"
     fi
 done

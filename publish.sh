@@ -52,7 +52,7 @@ cleanup_ssh() {
     "$REAL_SSH" -S "$SSH_CONTROL_PATH" -O exit "$SSH_CREDS" >/dev/null 2>&1 || true
     rm -rf "$SSH_TMPDIR"
 }
-trap cleanup_ssh EXIT
+trap cleanup_ssh EXIT INT TERM
 
 cat > "$SSH_TMPDIR/ssh" <<EOF
 #!/bin/sh
@@ -60,20 +60,22 @@ exec "$REAL_SSH" -S "$SSH_CONTROL_PATH" -o ControlMaster=auto "\$@"
 EOF
 chmod +x "$SSH_TMPDIR/ssh"
 
-echo "Opening multiplexed SSH connection."
-"$REAL_SSH" -M -N -f \
-    -o ControlMaster=yes \
-    -o ControlPath="$SSH_CONTROL_PATH" \
-    -o ControlPersist=yes \
-    "$SSH_CREDS"
-
 # this is a TrueNAS specific instruction as by default only
 # the "root" user has access to the docker socket, however,
 # you can grant access to the "docker" group, but that appears
 # to be ephemeral, so grant access every time we deploy and
 # hope there's no race-condition.
+# Run this BEFORE opening the multiplexed master connection so the master
+# sshd session inherits the updated docker group membership.
 echo "Grant access to user"
-sshq -C 'sudo adduser deployer docker'
+"$REAL_SSH" "$SSH_CREDS" 'sudo adduser deployer docker'
+
+echo "Opening multiplexed SSH connection."
+"$REAL_SSH" -M -N -f \
+    -o ControlPath="$SSH_CONTROL_PATH" \
+    -o ServerAliveInterval=30 \
+    -o ServerAliveCountMax=3 \
+    "$SSH_CREDS"
 
 echo "Setting up initial directories."
 sshq -C "mkdir -p $WORKSPACE_ROOT"
